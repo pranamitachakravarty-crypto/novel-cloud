@@ -6,3 +6,6 @@ altair
 pillow
 numpy
 matplotlib
+pypdf
+python-docx
+charset-normalizer

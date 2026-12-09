@@ -7,6 +7,7 @@ ANALYSIS: from a Gutenberg book ID to a table of word counts, in the order the a
     STEP 4  clean the text         (cut Gutenberg's header and licence)
     STEP 5  count the words        (one count, used by the cloud, the chart and the table)
     STEP 6  pick a genre shape     (from the catalog's subjects)
+    STEP 7  describe the text      (vocabulary statistics, and every place a word appears)
 
 Nothing here uses Streamlit, so you can import this file in a notebook (Colab) and run each
 step by hand to see exactly what it does:
@@ -14,7 +15,8 @@ step by hand to see exactly what it does:
     import analysis
     catalog, source, problems = analysis.load_catalog()
     raw, source = analysis.get_text(1342)
-    counts, total = analysis.count_words(analysis.strip_boilerplate(raw))
+    text = analysis.strip_boilerplate(raw)
+    counts, total = analysis.count_words(text, analysis.stopwords("standard"))
     counts.most_common(10)
 """
 import gzip
@@ -246,7 +248,9 @@ def strip_boilerplate(text):
     end = re.search(r"\*\*\* ?END OF (THE|THIS) PROJECT GUTENBERG EBOOK", text)
     if end:
         text = text[:end.start()]
-    return text
+    # Illustrated editions describe each picture in square brackets: [Illustration: "Mr. Darcy"].
+    # Those are the edition's captions, not the author's words.
+    return re.sub(r"\[Illustration[^\]]*\]", " ", text, flags=re.IGNORECASE)
 
 
 # ===========================================================================
@@ -257,20 +261,108 @@ def strip_boilerplate(text):
 WORD_RE = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*")
 
 
-def count_words(text, extra_stopwords=()):
+def tokenize(text):
+    """Split text into lower-case words. Curly apostrophes become straight ones, and a possessive
+    's is dropped, so "Elizabeth's" counts as "elizabeth"."""
+    words = WORD_RE.findall(text.lower().replace("’", "'"))
+    return [w[:-2] if w.endswith("'s") else w for w in words]
+
+
+def stopwords(list_key, extra=(), names=(), keep=()):
+    """The set of words to leave out: the chosen list (a key of settings.STOPWORD_LISTS), plus the
+    reader's own words, plus character and place names if hidden, minus any words the reader keeps."""
+    base = {"none": set(), "minimal": set(S.MINIMAL_STOPWORDS), "standard": set(STOPWORDS),
+            "fiction": set(STOPWORDS) | S.FICTION_STOPWORDS}[list_key]
+    add = {w.strip().lower() for w in extra if w.strip()} | set(names)
+    kept = {w.strip().lower() for w in keep if w.strip()}
+    return frozenset((base | add) - kept)
+
+
+def count_words(text, stop=frozenset()):
     """Return (counts, total).
 
-    counts: how often each remaining word appears (a Counter, most frequent first with .most_common()).
-    total:  how many words the text has before anything is removed; used for 'per 10,000 words'.
-
-    In order: lower-case everything; turn curly apostrophes into straight ones; split into words;
-    turn "elizabeth's" into "elizabeth"; drop stopwords (WordCloud's English list, settings.EXTRA_STOPWORDS
-    and the reader's excluded words); drop words shorter than settings.MIN_WORD_LENGTH."""
-    words = WORD_RE.findall(text.lower().replace("’", "'"))
-    words = [w[:-2] if w.endswith("'s") else w for w in words]
-    stop = set(STOPWORDS) | S.EXTRA_STOPWORDS | {w.strip().lower() for w in extra_stopwords}
+    counts: how often each word appears after removing the stop words and words shorter than
+            settings.MIN_WORD_LENGTH (a Counter; .most_common() lists the most frequent first)
+    total:  how many words the text has before anything is removed; used for 'per 10,000 words'"""
+    words = tokenize(text)
     counts = Counter(w for w in words if len(w) >= S.MIN_WORD_LENGTH and w not in stop)
     return counts, len(words)
+
+
+TITLE_RE = re.compile(r"\b(?:Mr|Mrs|Ms|Dr|St|Messrs|Mme|Mlle|Capt|Col|Gen|Rev|Prof|Lt)\.$")
+
+
+def proper_nouns(text):
+    """Guess the names of people and places: words that are capitalised almost every time they
+    appear in mid-sentence (settings.NAME_CAPITAL_SHARE, at least settings.NAME_MIN_COUNT times).
+    Words at the start of a sentence or line are skipped, since any word is capitalised there.
+    A guess, not a dictionary: it can also catch words like "God" or "Sunday"."""
+    capitalised, seen = Counter(), Counter()
+    text = text.replace("’", "'")
+    for m in WORD_RE.finditer(text):
+        before = text[max(0, m.start() - 12):m.start()].rstrip(" \t'\"\u201c\u2018_(")
+        after_title = TITLE_RE.search(before)                    # "Mr. Collins" is mid-sentence
+        if not after_title and (not before or before[-1] in ".!?:;\n\u2014-"):   # sentence or line start
+            continue
+        word = m.group()
+        key = word.lower()[:-2] if word.lower().endswith("'s") else word.lower()
+        seen[key] += 1
+        capitalised[key] += word[0].isupper()
+    return {w for w, n in seen.items()
+            if n >= S.NAME_MIN_COUNT and capitalised[w] / n >= S.NAME_CAPITAL_SHARE}
+
+
+# ===========================================================================
+# STEP 7. Describe the text
+# ===========================================================================
+
+def text_stats(text):
+    """Vocabulary statistics over ALL words (before stop words are removed).
+
+    tokens:  running words in the text
+    types:   different words
+    hapax:   words used exactly once (hapax legomena)
+    sttr:    standardised type-token ratio: the share of different words in each chunk of
+             settings.STTR_CHUNK words, averaged. Plain types / tokens falls as a text gets longer,
+             so it cannot compare books of different lengths; equal-sized chunks can."""
+    words = tokenize(text)
+    freq = Counter(words)
+    n = S.STTR_CHUNK
+    chunks = [words[i:i + n] for i in range(0, len(words) - n + 1, n)]
+    if chunks:
+        sttr = sum(len(set(c)) for c in chunks) / (len(chunks) * n)
+    else:
+        sttr = len(freq) / max(len(words), 1)
+    return {"tokens": len(words), "types": len(freq),
+            "hapax": sum(1 for c in freq.values() if c == 1), "sttr": sttr}
+
+
+def concordance(text, word, width=70, limit=40):
+    """Every place the word appears, as (left context, the word as written, right context), plus the
+    total number of matches. Whole words only, any capitalisation, with or without a possessive 's."""
+    pattern = re.compile(r"(?<![^\W\d_])" + re.escape(word) + r"(?:['’]s)?(?![^\W\d_'’])",
+                         re.IGNORECASE)
+    flat = " ".join(text.replace("_", "").split())       # Gutenberg marks _italics_ with underscores
+    matches = list(pattern.finditer(flat))
+    lines = [(flat[max(0, m.start() - width):m.start()], m.group(), flat[m.end():m.end() + width])
+             for m in matches[:limit]]
+    return lines, len(matches)
+
+
+def contexts_for(text, words, per_word=5, width=60):
+    """Example passages for many words at once, in one pass through the text:
+    {word: [(left context, the word as written, right context), ...]} with up to per_word each.
+    Used by the interactive word cloud, where clicking a word shows where it is used."""
+    wanted = set(words)
+    found = {w: [] for w in wanted}
+    flat = " ".join(text.replace("_", "").split())       # Gutenberg marks _italics_ with underscores
+    for m in WORD_RE.finditer(flat.replace("\u2019", "'")):
+        key = m.group().lower()
+        key = key[:-2] if key.endswith("'s") else key
+        if key in wanted and len(found[key]) < per_word:
+            found[key].append((flat[max(0, m.start() - width):m.start()], flat[m.start():m.end()],
+                               flat[m.end():m.end() + width]))
+    return found
 
 
 # ===========================================================================

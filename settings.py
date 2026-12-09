@@ -75,9 +75,57 @@ FEATURED_BOOKS = {
 # Counting words
 # ---------------------------------------------------------------------------
 MIN_WORD_LENGTH = 3                 # shorter words ("of", "to") are not counted
-DEFAULT_EXCLUDED = "said, mr, mrs"  # starts in the "Words to exclude" box; readers can edit it
-EXTRA_STOPWORDS = set()             # words to remove always, on top of WordCloud's English list
+DEFAULT_EXCLUDED = ""               # starts in the "Also remove" box; readers can edit it
 MIN_BOOK_WORDS = 500                # texts shorter than this are too short to analyse
+
+# Stop words are very common words (the, of, which) left out before counting. There is no universal
+# list and no agreed rule for making one; every list is a choice made for a purpose, so the reader
+# picks one, sees it in full, and can keep or add words. README.md, "Stop words", explains the choice.
+#
+#   None      count every word. Right for style questions: function words (the, of, and) are
+#             what stylometry measures, so removing them removes the evidence.
+#   Minimal   the 25-word list from Manning, Raghavan and Schutze, Introduction to Information
+#             Retrieval (2008), figure 2.5. Note: it removes "he" but not "she", a bias inherited
+#             from the news corpus it was built on.
+#   Standard  the wordcloud package's English list, about 190 words (close to NLTK's 179).
+#   Fiction   Standard, plus what it misses in older novels: archaic forms (thee, hath), dialogue
+#             tags (said, replied), forms of address (mr, sir, lady) and more function words.
+MINIMAL_STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "he", "in", "is", "it",
+    "its", "of", "on", "that", "the", "to", "was", "were", "will", "with",
+}
+FICTION_STOPWORDS = {
+    # archaic forms
+    "thee", "thou", "thy", "thine", "ye", "hath", "hast", "doth", "dost", "art", "shalt", "wilt",
+    "ere", "whilst", "amongst", "upon", "unto", "thus",
+    # function words the standard list leaves in
+    "one", "ones", "must", "might", "may", "will", "shall", "can", "also", "yet", "still", "though",
+    "although", "whether", "either", "neither", "every", "much", "many", "quite", "rather", "perhaps",
+    "indeed", "even", "now", "well", "oh", "ah", "aye", "nay", "yes", "us", "without", "within",
+    "another", "something", "anything", "nothing", "everything", "every", "whose", "upon", "towards",
+    # dialogue tags
+    "said", "say", "says", "replied", "cried", "asked", "answered", "exclaimed", "added", "continued",
+    # forms of address
+    "mr", "mrs", "miss", "sir", "madam", "lady", "lord",
+    # book structure
+    "chapter", "volume", "illustration",
+}
+STOPWORD_LISTS = {
+    "none": "None: count every word",
+    "minimal": "Minimal: 25 words (information retrieval)",
+    "standard": "Standard: about 190 common English words",
+    "fiction": "Fiction: standard + older-novel words",
+}
+DEFAULT_STOPWORD_LIST = "fiction"
+DEFAULT_KEPT = ""                   # words to keep even if the list removes them, e.g. "she, her, not"
+
+# Character and place names. A word counts as a name when it appears at least NAME_MIN_COUNT times
+# away from the start of a sentence, and is capitalised there at least NAME_CAPITAL_SHARE of the time.
+NAME_MIN_COUNT = 5
+NAME_CAPITAL_SHARE = 0.9
+
+# Lexical diversity is measured over chunks of this many words (standardised type-token ratio).
+STTR_CHUNK = 1000
 
 # ---------------------------------------------------------------------------
 # Colours (hex codes)
