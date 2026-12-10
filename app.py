@@ -103,19 +103,17 @@ def page_css():
 def hero():
     st.markdown(f"<style>{page_css()}</style>", unsafe_allow_html=True)
     st.markdown("""
-<section class="hero enter">
+<section class="hero">
   <div>
-    <p class="eyebrow">Word frequency &middot; text analysis</p>
     <h1>Word clouds for any book</h1>
-    <p class="sub">Choose one of 60,000 Project Gutenberg titles or upload your own PDF, Word file, EPUB or plain text.
-    See which words carry it, how often, and where they appear.</p>
+    <p class="sub">Any Project Gutenberg title, or your own PDF, Word file, EPUB or text. See which words carry it, and where.</p>
   </div>
   <div class="art" role="img" aria-label="Engraving of open books on a library desk, their pages turning into birds"></div>
 </section>""", unsafe_allow_html=True)
 
 
 def step(number, title):
-    st.markdown(f'<div class="step"><span class="n">{number}</span><h2>{html.escape(title)}</h2></div>',
+    st.markdown(f'<div class="step"><span class="n">{number}.</span><h2>{html.escape(title)}</h2></div>',
                 unsafe_allow_html=True)
 
 
@@ -245,7 +243,7 @@ def text_header(doc, stats):
             chips.append(f'<span class="chip">Gutenberg #{doc["id"]} &middot; '
                          f'<a href="https://www.gutenberg.org/ebooks/{doc["id"]}" target="_blank">open ↗</a></span>')
         by = f'<p class="by">{html.escape(doc["author"])}</p>' if doc["author"] else ""
-        st.markdown(f'<div class="doc-head enter"><h2>{html.escape(doc["title"])}</h2>{by}'
+        st.markdown(f'<div class="doc-head"><h2>{html.escape(doc["title"])}</h2>{by}'
                     f'<div class="chips">{"".join(chips)}</div></div>', unsafe_allow_html=True)
         cards = [(f'{stats["tokens"]:,}', "words in total"),
                  (f'{stats["types"]:,}', "different words"),
@@ -318,7 +316,7 @@ def context_tab(text, counts, total):
              else "not in this text")
     st.markdown(f"**{html.escape(word)}** appears **{found:,}** times ({found / total * 10_000:.1f} per 10,000 words); {where}."
                 + (f" Showing the first {len(lines)}." if found > len(lines) else ""))
-    rows = "".join(f"<tr style='animation-delay:{min(i, 20) * 25}ms'><td class='l'><span>{html.escape(a)}</span></td>"
+    rows = "".join(f"<tr><td class='l'><span>{html.escape(a)}</span></td>"
                    f"<td class='w'>{html.escape(b)}</td><td class='r'>{html.escape(c)}</td></tr>"
                    for i, (a, b, c) in enumerate(lines))
     if rows:

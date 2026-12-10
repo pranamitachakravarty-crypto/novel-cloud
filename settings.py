@@ -131,7 +131,7 @@ STTR_CHUNK = 1000
 # Colours (hex codes)
 # ---------------------------------------------------------------------------
 INK = "#1F1B16"
-CREAM = "#F6E9D6"                   # page and cloud background; matches assets/paper.webp
+CREAM = "#F8F2E8"                   # the cloud's background; matches the cards in style.css
 OXBLOOD = "#7A1F2B"
 GREEN = "#2F4A3A"
 BRASS = "#B08D57"

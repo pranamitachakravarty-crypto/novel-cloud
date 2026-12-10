@@ -40,11 +40,11 @@ TEMPLATE = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 @font-face{font-family:"Cloud Serif";src:url(__FONT__) format("truetype");font-weight:600;font-display:block}
-:root{--ink:#1F1B16;--muted:#5b5249;--cream:#F6E9D6;--card:#FBF4E8;--line:#E3D3B8;--accent:#7A1F2B}
+:root{--ink:#1F1B16;--muted:#6B6157;--cream:#F8F2E8;--card:#F8F2E8;--line:rgba(31,27,22,.10);--accent:#7A1F2B;--shadow:0 1px 2px rgba(31,27,22,.05),0 6px 20px rgba(31,27,22,.06)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:transparent;color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
-.stage{position:relative;background:var(--cream);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 1px 2px rgba(31,27,22,.06),0 8px 24px rgba(31,27,22,.06)}
+.stage{position:relative;background:var(--cream);border-radius:14px;padding:12px;box-shadow:var(--shadow)}
 canvas{display:block;width:100%;height:auto;cursor:default;touch-action:manipulation}
 canvas.pointing{cursor:pointer}
 .hint{font-size:13px;color:var(--muted);margin:0 0 8px 4px}
@@ -52,13 +52,13 @@ canvas.pointing{cursor:pointer}
      white-space:nowrap;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .tip.on{opacity:1;transform:none}
 .tip b{font-weight:600}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-height:640px;overflow:auto}
-.panel h3{font:600 30px/1.05 "Cloud Serif",Georgia,serif;margin:0 0 4px;letter-spacing:-.01em;color:var(--accent);overflow-wrap:anywhere}
+.panel{background:var(--card);border-radius:14px;padding:18px;max-height:640px;overflow:auto;box-shadow:var(--shadow)}
+.panel h3{font:700 30px/1.05 "Times New Roman",Tinos,Times,serif;margin:0 0 4px;letter-spacing:-.01em;color:var(--accent);overflow-wrap:anywhere}
 .panel .meta{font-size:13px;color:var(--muted);margin:0 0 14px;font-variant-numeric:tabular-nums}
 .panel .empty{color:var(--muted);font-size:14px;margin:4px 0 0}
 .panel ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.panel li{font:16px/1.45 "Cloud Serif",Georgia,serif;background:#fffaf2;border:1px solid var(--line);border-radius:12px;padding:10px 12px;
-          animation:rise .35s cubic-bezier(.22,1,.36,1) both}
+.panel li{font:16.5px/1.45 "Times New Roman",Tinos,Times,serif;background:#FDFAF4;border-radius:10px;padding:10px 12px;
+          animation:rise .25s cubic-bezier(.22,1,.36,1) both}
 .panel li mark{background:none;color:var(--accent);font-weight:600}
 .panel .more{font-size:12.5px;color:var(--muted);margin:12px 0 0}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -193,7 +193,7 @@ canvas.addEventListener("click",ev=>{const k=hit(ev);if(k<0)return;selected=k;sh
   await layout();
   const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
   if(still){draw(1);return}
-  const t0=performance.now(), dur=1100;
+  const t0=performance.now(), dur=750;
   const step=now=>{const t=Math.min(1,(now-t0)/dur);draw(t);if(t<1)requestAnimationFrame(step)};
   requestAnimationFrame(step);
 })();
